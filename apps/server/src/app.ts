@@ -217,6 +217,22 @@ const sameText = (a: string, b: string) => {
 export async function buildApp({ db, webDir, logger = false, auth, sso, version = "dev", trustProxy = false, entorno = "local", reportServer, mail, https }: AppOptions): Promise<FastifyInstance> {
   // Fastify tipa distinto el servidor HTTPS; las rutas son las mismas.
   const app = (https ? Fastify({ logger, trustProxy, https }) : Fastify({ logger, trustProxy })) as unknown as FastifyInstance;
+
+  // Cabeceras de seguridad en todas las respuestas (web, API y estáticos): evitan clickjacking
+  // y MIME sniffing y, con la CSP, limitan de dónde carga la interfaz. El HSTS lo pone el proxy.
+  app.addHook("onSend", async (_req, reply, payload) => {
+    reply.header("x-content-type-options", "nosniff");
+    reply.header("x-frame-options", "DENY");
+    reply.header("referrer-policy", "same-origin");
+    reply.header("permissions-policy", "camera=(), microphone=(), geolocation=()");
+    if (!reply.hasHeader("content-security-policy")) {
+      reply.header(
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      );
+    }
+    return payload;
+  });
   // Llaves de agente (sda_…): lo primero, para ver todas las rutas y resolver la llave antes que la sesión.
   registerAgente(app, db);
 
