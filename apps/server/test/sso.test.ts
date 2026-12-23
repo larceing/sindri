@@ -81,7 +81,12 @@ describe("Entrada con Keycloak en el servidor DEV/PRO", () => {
     const session = cookies.find((c) => c.startsWith("sindri_sesion="))!.split(";")[0]!;
     const me = await app.inject({ url: "/api/v1/me", headers: { ...proxied, cookie: session } });
     expect(JSON.parse(me.body)).toMatchObject({ user: "luis", admin: false });
-    expect((await app.inject({ url: "/api/v1/invoices", headers: { ...proxied, cookie: session } })).statusCode).toBe(200);
+    // Entrar no basta para ver datos: hace falta una empresa asignada.
+    const invoices = () => app.inject({ url: "/api/v1/invoices", headers: { ...proxied, cookie: session } });
+    expect((await invoices()).statusCode).toBe(409);
+    await db.query("update company set demo = true");
+    expect((await invoices()).statusCode).toBe(200);
+    await db.query("update company set demo = false");
   });
 
   it("rechaza a quien no está en el grupo de la app ni en IT", async () => {

@@ -15,6 +15,7 @@ const GRUPOS: Record<string, string[]> = {
   ivan: ["/DEV/Sindri/Empresa/002", "/DEV/Sindri/Rol/Comercial"],
   admin: ["/DEV/Sindri/Admin"],
   nadie: ["/DEV/Sindri"],
+  jefa: ["/DEV/Sindri/Empresa/002", "/DEV/Sindri/Rol/Administración"],
 };
 
 async function fakeKeycloak() {
@@ -35,7 +36,7 @@ describe("Empresas separadas con clientes y productos comunes, filtradas por Key
   let db: Db;
   let app: FastifyInstance;
   let kc: FastifyInstance;
-  const cookies: Record<string, Record<string, string>> = { luis: {}, ivan: {}, admin: {}, nadie: {} };
+  const cookies: Record<string, Record<string, string>> = { luis: {}, ivan: {}, admin: {}, nadie: {}, jefa: {} };
   const header = (who: string) => ({ cookie: Object.entries(cookies[who]!).map(([k, v]) => `${k}=${v}`).join("; ") });
   const keep = (who: string, set: unknown) => {
     for (const c of ([] as string[]).concat((set as string[]) ?? [])) {
@@ -68,7 +69,7 @@ describe("Empresas separadas con clientes y productos comunes, filtradas por Key
     await migrate(db);
     const cfg: SsoConfig = { issuer: fake.issuer, clientId: "sindri-dev", clientSecret: "s", appGroup: "DEV/Sindri", itGroup: "IT", sessionKey: "k" };
     app = await buildApp({ db, sso: cfg });
-    for (const who of ["luis", "ivan", "admin", "nadie"]) await login(who);
+    for (const who of ["luis", "ivan", "admin", "nadie", "jefa"]) await login(who);
   });
   afterAll(async () => {
     await app.close();
@@ -115,6 +116,26 @@ describe("Empresas separadas con clientes y productos comunes, filtradas por Key
     expect((await call("nadie", "PUT", "/api/v1/company", { name: "Colada SL", tax_id: "B12345674" })).status).toBe(403);
     // Ivan es comercial: no toca la configuración de empresas.
     expect((await call("ivan", "PUT", "/api/v1/company/sharing", { restricted: false })).status).toBe(403);
+  });
+
+  it("sin ninguna empresa asignada no se ve ninguna real, aunque no esté reservada", async () => {
+    const [c] = await db.query<{ id: string }>("insert into company (name, tax_id) values ('Abierta SL', 'B12345674') returning id");
+    try {
+      expect((await call("nadie", "GET", "/api/v1/me")).body.companies).toEqual([]);
+      expect((await call("nadie", "GET", "/api/v1/invoices")).status).toBe(409);
+      expect((await call("nadie", "POST", "/api/v1/session/company", { company_id: c!.id })).status).toBe(403);
+      expect((await call("admin", "GET", "/api/v1/me")).body.companies.map((x: { id: string }) => x.id)).toEqual([c!.id]);
+    } finally {
+      await db.query("delete from company where id = $1", [c!.id]);
+    }
+  });
+
+  it("quien administra solo su empresa no cambia la planta, que es de todas", async () => {
+    const me = (await call("jefa", "GET", "/api/v1/me")).body;
+    expect(me.companies.map((c: { id: string }) => c.id)).toEqual([B]);
+    expect(me.perms.planta).toBe("ver");
+    expect((await call("jefa", "POST", "/api/v1/planta/agentes", { name: "Colado" })).status).toBe(403);
+    expect((await call("luis", "GET", "/api/v1/planta/agentes")).status).toBe(200);
   });
 
   it("los clientes y productos son comunes: lo que da de alta uno lo ve el otro", async () => {

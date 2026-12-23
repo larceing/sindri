@@ -62,7 +62,9 @@ mismos clientes y servicios:
    - `/<ENT>/Sindri/Empresa/<código>`: trabaja en esa empresa (p. ej. `/PRO/Sindri/Empresa/002`).
    - `/<ENT>/Sindri/Rol/<nombre>`: su rol en Sindri es ese (`Comercial`, `Consulta`… o uno propio
      creado en Usuarios); manda sobre el que tenga puesto en Usuarios.
-   - El grupo de la app (`/<ENT>/Sindri`) sigue haciendo falta para entrar.
+   - El grupo de la app (`/<ENT>/Sindri`) sigue haciendo falta para entrar, pero no basta para ver
+     datos: sin una empresa asignada (en Keycloak, en Usuarios o por invitación) solo se ven las de
+     demostración. Quien administra Sindri trabaja en todas las que no estén reservadas.
 4. **Empresa reservada** (Compartir y reservar → Acceso: Reservada): solo la ve quien esté en su
    grupo `Empresa/<código>`, **también quien administra** (IT o `/Sindri/Admin`). Así ninguno ve las
    proformas, pedidos ni facturas del otro. Si la reservas sin estar en su grupo, dejas de verla
@@ -75,7 +77,7 @@ mismos clientes y servicios:
    la empresa está reservada, antes hay que entrar en su grupo `Empresa/<código>` para verla.
 6. **Administrar solo su empresa**: quien tiene un grupo `Empresa/<código>` y un rol con todo
    (`Rol/Administración`) administra **solo esas empresas**: datos, series, correo, contraseña y todos
-   los módulos. No ve Usuarios ni roles (son de todo Sindri), no crea empresas ni toca «Compartir y
+   los módulos. No ve Usuarios ni roles (son de todo Sindri), no cambia la planta (también lo es), no crea empresas ni toca «Compartir y
    reservar». Las personas de su empresa se dan de alta en Keycloak con su grupo `Empresa/<código>`.
 
 Los grupos se leen al entrar: un cambio en Keycloak se nota al volver a entrar en Sindri.

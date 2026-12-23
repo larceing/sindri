@@ -72,7 +72,7 @@ function Users() {
           {companies && companies.length > 1 && (
             <fieldset className="plain">
               <h3>Empresas en las que trabaja</h3>
-              <p className="hint">Sin ninguna marcada, trabaja en todas. Con varias, elige una al entrar.</p>
+              <p className="hint">Sin ninguna marcada, solo ve las de demostración. Con varias, elige una al entrar. Quien administra Sindri trabaja en todas.</p>
               <div className="checks">
                 {companies.map((c) => (
                   <label key={c.id} className="check">
