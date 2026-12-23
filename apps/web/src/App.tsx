@@ -439,7 +439,11 @@ function Shell() {
         {empresa?.demo && <div className="demo-strip" role="note">Empresa de demostración: los datos son de prueba.</div>}
         {me.companies.length === 0 && route !== "/empresa" && (
           <Alert tone="aviso">
-            Primero configura los datos de tu empresa. <button className="link" onClick={() => navigate("/empresa")}>Configurar</button>
+            {me.admin ? (
+              <>Primero configura los datos de tu empresa. <button className="link" onClick={() => navigate("/empresa")}>Configurar</button></>
+            ) : (
+              "No tienes ninguna empresa asignada. Pídesela a quien administra Sindri."
+            )}
           </Alert>
         )}
         <Screen route={route} me={me} />

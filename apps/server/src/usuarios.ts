@@ -226,12 +226,11 @@ export async function loadSession(db: Db, req: FastifyRequest, person: Person): 
     has_password: access.has(c.id),
     guest: invites.has(c.id) && !inKc(c),
   }));
-  // Sin empresas asignadas (ni en Sindri ni en Keycloak), trabaja en todas; en cuanto se le asigna
-  // alguna, solo en esas. Las de demostración están abiertas a todos; las reales, a quien se le asignen.
+  // Las de demostración están abiertas a todos; las reales, solo a quien se le asignen (en Sindri o en
+  // Keycloak). Sin ninguna asignada no ve ninguna real. Quien administra Sindri trabaja en todas.
   // Las reservadas, solo a quien tenga su grupo en Keycloak o una invitación, aunque administre.
   const open = all.filter((c) => !c.restricted || inKc(c) || c.guest);
-  const free = admin || (assigned.size === 0 && kc.companies.size === 0);
-  const companies = free ? open : open.filter((c) => assigned.has(c.id) || inKc(c) || c.demo);
+  const companies = admin ? open : open.filter((c) => assigned.has(c.id) || inKc(c) || c.demo);
   const chosen = readCookie(req, COOKIE);
   let company = companies.find((c) => c.id === chosen)?.id ?? (companies.length === 1 ? companies[0]!.id : null);
   const guest = !!company && !!companies.find((c) => c.id === company)?.guest;
@@ -254,14 +253,20 @@ export async function loadSession(db: Db, req: FastifyRequest, person: Person): 
   const companyAdmin = scoped && rolePerms.usuarios === "editar";
   // Inicio y Relaciones los tiene todo el mundo (Relaciones solo enseña lo de los módulos que ve).
   const perms: Record<string, Level> = admin ? { ...ALL } : { ...rolePerms, inicio: "ver", relaciones: "ver" };
-  if (scoped) delete perms.usuarios;
+  if (scoped) {
+    delete perms.usuarios;
+    // La planta (máquinas y agentes) es de todo Sindri: quien administra solo su empresa no la cambia.
+    if (perms.planta === "editar") perms.planta = "ver";
+  }
   return { person, userId: u.id, admin, companyAdmin, perms, companies, company, needsCompany, roleId: roleId ?? null, guest: false };
 }
+
+const SIN_ASIGNAR = "No tienes ninguna empresa asignada. Pídesela a quien administra Sindri.";
 
 export const ctxOf = (req: FastifyRequest): Ctx => {
   const s = req.sindri;
   if (!s?.company) {
-    if (s && s.companies.length === 0) throw new BusinessError("Configura primero los datos de tu empresa", 409);
+    if (s && s.companies.length === 0) throw new BusinessError(s.admin ? "Configura primero los datos de tu empresa" : SIN_ASIGNAR, 409);
     throw Object.assign(new BusinessError("Elige con qué empresa vas a trabajar", 409), { code: "elegir_empresa" });
   }
   return { company: s.company, actor: s.person.user };
@@ -411,7 +416,7 @@ export function registerUsuarios(
     if (!s.company && !NO_COMPANY.has(base) && !path.startsWith("/api/v1/planta"))
       return reply.status(409).send(
         s.companies.length === 0
-          ? { error: "Configura primero los datos de tu empresa", code: "sin_empresa" }
+          ? { error: s.admin ? "Configura primero los datos de tu empresa" : SIN_ASIGNAR, code: "sin_empresa" }
           : { error: "Elige con qué empresa vas a trabajar", code: "elegir_empresa" },
       );
   });
